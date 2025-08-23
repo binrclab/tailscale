@@ -1239,7 +1239,7 @@ var (
 // NOTE(apenwarr): This sequence seems complicated, right?
 // If we could simply have a rule that said "match packets that
 // *don't* have this fwmark", then we would only need to add one
-// link to table 52 and we'd be done. Unfortunately, older kernels
+// link to table 53 and we'd be done. Unfortunately, older kernels
 // and 'ip rule' implementations (including busybox), don't support
 // checking for the lack of a fwmark, only the presence. The technique
 // below works even on very old kernels.
