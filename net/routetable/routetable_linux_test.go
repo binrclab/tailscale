@@ -47,13 +47,13 @@ func TestRouteEntryFormatting(t *testing.T) {
 				Interface: "tailscale0",
 				Sys: RouteEntryLinux{
 					Type:     unix.RTN_UNICAST,
-					Table:    52,
+					Table:    53,
 					Proto:    unix.RTPROT_STATIC,
 					Src:      netip.MustParseAddr("1.2.3.4"),
 					Priority: 555,
 				},
 			},
-			want: `{Family: IPv4, Type: multicast, Dst: 100.64.0.0/10, Gateway: 1.2.3.1, Interface: tailscale0, Sys: {Type: unicast, Table: 52, Proto: static, Src: 1.2.3.4, Priority: 555}}`,
+			want: `{Family: IPv4, Type: multicast, Dst: 100.64.0.0/10, Gateway: 1.2.3.1, Interface: tailscale0, Sys: {Type: unicast, Table: 53, Proto: static, Src: 1.2.3.4, Priority: 555}}`,
 		},
 		{
 			re: RouteEntry{

@@ -84,8 +84,8 @@ const (
 
 	// Packet was originated by tailscaled itself, and must not be
 	// routed over the Tailscale network.
-	TailscaleBypassMark    = "0x80000"
-	TailscaleBypassMarkNum = 0x80000
+	TailscaleBypassMark    = "0x90000"
+	TailscaleBypassMarkNum = 0x90000
 )
 
 // getTailscaleFwmarkMaskNeg returns the negation of TailscaleFwmarkMask in bytes.
@@ -170,7 +170,7 @@ func CheckIPRuleSupportsV6(logf logger.Logf) error {
 	rule := netlink.NewRule()
 	rule.Priority = 1234
 	rule.Mark = TailscaleBypassMarkNum
-	rule.Table = 52
+	rule.Table = 53
 	rule.Family = netlink.FAMILY_V6
 	// First delete the rule unconditionally, and don't check for
 	// errors. This is just cleaning up anything that might be already

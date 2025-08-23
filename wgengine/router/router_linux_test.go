@@ -38,11 +38,11 @@ func TestRouterStates(t *testing.T) {
 ip rule add -4 pref 5210 fwmark 0x80000/0xff0000 table main
 ip rule add -4 pref 5230 fwmark 0x80000/0xff0000 table default
 ip rule add -4 pref 5250 fwmark 0x80000/0xff0000 type unreachable
-ip rule add -4 pref 5270 table 52
+ip rule add -4 pref 5270 table 53
 ip rule add -6 pref 5210 fwmark 0x80000/0xff0000 table main
 ip rule add -6 pref 5230 fwmark 0x80000/0xff0000 table default
 ip rule add -6 pref 5250 fwmark 0x80000/0xff0000 type unreachable
-ip rule add -6 pref 5270 table 52
+	ip rule add -6 pref 5270 table 53
 `
 	states := []struct {
 		name string
@@ -76,8 +76,8 @@ ip addr add 100.101.102.103/10 dev tailscale0` + basic,
 			want: `
 up
 ip addr add 100.101.102.103/10 dev tailscale0
-ip route add 100.100.100.100/32 dev tailscale0 table 52
-ip route add 192.168.16.0/24 dev tailscale0 table 52` + basic,
+ip route add 100.100.100.100/32 dev tailscale0 table 53
+ip route add 192.168.16.0/24 dev tailscale0 table 53` + basic,
 		},
 
 		{

@@ -94,7 +94,14 @@ func newUserspaceRouter(logf logger.Logf, tunDev tun.Device, netMon *netmon.Moni
 	return newUserspaceRouterAdvanced(logf, tunname, netMon, cmd, health, bus)
 }
 
-func newUserspaceRouterAdvanced(logf logger.Logf, tunname string, netMon *netmon.Monitor, cmd commandRunner, health *health.Tracker, bus *eventbus.Bus) (Router, error) {
+func newUserspaceRouterAdvanced(
+	logf logger.Logf,
+	tunname string,
+	netMon *netmon.Monitor,
+	cmd commandRunner,
+	health *health.Tracker,
+	bus *eventbus.Bus,
+) (Router, error) {
 	r := &linuxRouter{
 		logf:          logf,
 		tunname:       tunname,
@@ -485,7 +492,9 @@ var dockerStatefulFilteringWarnable = health.Register(&health.Warnable{
 	Code:     "docker-stateful-filtering",
 	Title:    "Docker with stateful filtering",
 	Severity: health.SeverityMedium,
-	Text:     health.StaticMessage("Stateful filtering is enabled and Docker was detected; this may prevent Docker containers on this host from resolving DNS and connecting to Tailscale nodes. See https://tailscale.com/s/stateful-docker"),
+	Text: health.StaticMessage(
+		"Stateful filtering is enabled and Docker was detected; this may prevent Docker containers on this host from resolving DNS and connecting to Tailscale nodes. See https://tailscale.com/s/stateful-docker",
+	),
 })
 
 func (r *linuxRouter) updateStatefulFilteringWithDockerWarning(cfg *Config) {
@@ -1202,8 +1211,8 @@ var (
 	// network routes. See addIPRules for the detailed policy routing
 	// logic that ends up doing lookups within that table.
 	//
-	// NOTE(danderson): We chose 52 because those are the digits above the
-	// letters "TS" on a qwerty keyboard, and 52 is sufficiently unlikely
+	// NOTE(danderson): We chose 53 because those are the digits above the
+	// letters "TS" on a qwerty keyboard, and 53 is sufficiently unlikely
 	// to be picked by other software.
 	//
 	// NOTE(danderson): You might wonder why we didn't pick some
@@ -1214,7 +1223,7 @@ var (
 	// stay in the 0-255 range even though linux itself supports
 	// larger numbers. (but nowadays we use netlink directly and
 	// aren't affected by the busybox binary's limitations)
-	tailscaleRouteTable = newRouteTable("tailscale", 52)
+	tailscaleRouteTable = newRouteTable("tailscale_headcni", 53)
 )
 
 // baseIPRules are the policy routing rules that Tailscale uses, when not
