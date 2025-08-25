@@ -24,9 +24,9 @@ import (
 )
 
 const (
-	chainNameForward     = "ts-forward"
-	chainNameInput       = "ts-input"
-	chainNamePostrouting = "ts-postrouting"
+	chainNameForward     = "ts-tune-forward"
+	chainNameInput       = "ts-tune-input"
+	chainNamePostrouting = "ts-tune-postrouting"
 )
 
 // chainTypeRegular is an nftables chain that does not apply to a hook.

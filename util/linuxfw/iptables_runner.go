@@ -182,7 +182,7 @@ func (i *iptablesRunner) getIPTByAddr(addr netip.Addr) iptablesInterface {
 // AddLoopbackRule adds an iptables rule to permit loopback traffic to
 // a local Tailscale IP.
 func (i *iptablesRunner) AddLoopbackRule(addr netip.Addr) error {
-	if err := i.getIPTByAddr(addr).Insert("filter", "ts-input", 1, "-i", "lo", "-s", addr.String(), "-j", "ACCEPT"); err != nil {
+	if err := i.getIPTByAddr(addr).Insert("filter", "ts-tune-input", 1, "-i", "lo", "-s", addr.String(), "-j", "ACCEPT"); err != nil {
 		return fmt.Errorf("adding loopback allow rule for %q: %w", addr, err)
 	}
 
@@ -192,13 +192,13 @@ func (i *iptablesRunner) AddLoopbackRule(addr netip.Addr) error {
 // tsChain returns the name of the tailscale sub-chain corresponding
 // to the given "parent" chain (e.g. INPUT, FORWARD, ...).
 func tsChain(chain string) string {
-	return "ts-" + strings.ToLower(chain)
+	return "ts-tune-" + strings.ToLower(chain)
 }
 
 // DelLoopbackRule removes the iptables rule permitting loopback
 // traffic to a Tailscale IP.
 func (i *iptablesRunner) DelLoopbackRule(addr netip.Addr) error {
-	if err := i.getIPTByAddr(addr).Delete("filter", "ts-input", "-i", "lo", "-s", addr.String(), "-j", "ACCEPT"); err != nil {
+	if err := i.getIPTByAddr(addr).Delete("filter", "ts-tune-input", "-i", "lo", "-s", addr.String(), "-j", "ACCEPT"); err != nil {
 		return fmt.Errorf("deleting loopback allow rule for %q: %w", addr, err)
 	}
 
@@ -281,16 +281,16 @@ func (i *iptablesRunner) AddChains() error {
 	}
 
 	for _, ipt := range i.getTables() {
-		if err := create(ipt, "filter", "ts-input"); err != nil {
+		if err := create(ipt, "filter", "ts-tune-input"); err != nil {
 			return err
 		}
-		if err := create(ipt, "filter", "ts-forward"); err != nil {
+		if err := create(ipt, "filter", "ts-tune-forward"); err != nil {
 			return err
 		}
 	}
 
 	for _, ipt := range i.getNATTables() {
-		if err := create(ipt, "nat", "ts-postrouting"); err != nil {
+		if err := create(ipt, "nat", "ts-tune-postrouting"); err != nil {
 			return err
 		}
 	}
@@ -322,18 +322,18 @@ func (i *iptablesRunner) addBase4(tunname string) error {
 	// Note, this will definitely break nodes that end up using the
 	// CGNAT range for other purposes :(.
 	args := []string{"!", "-i", tunname, "-s", tsaddr.ChromeOSVMRange().String(), "-j", "RETURN"}
-	if err := i.ipt4.Append("filter", "ts-input", args...); err != nil {
-		return fmt.Errorf("adding %v in v4/filter/ts-input: %w", args, err)
+	if err := i.ipt4.Append("filter", "ts-tune-input", args...); err != nil {
+		return fmt.Errorf("adding %v in v4/filter/ts-tune-input: %w", args, err)
 	}
 	args = []string{"!", "-i", tunname, "-s", tsaddr.CGNATRange().String(), "-j", "DROP"}
-	if err := i.ipt4.Append("filter", "ts-input", args...); err != nil {
-		return fmt.Errorf("adding %v in v4/filter/ts-input: %w", args, err)
+	if err := i.ipt4.Append("filter", "ts-tune-input", args...); err != nil {
+		return fmt.Errorf("adding %v in v4/filter/ts-tune-input: %w", args, err)
 	}
 
 	// Explicitly allow all other inbound traffic to the tun interface
 	args = []string{"-i", tunname, "-j", "ACCEPT"}
-	if err := i.ipt4.Append("filter", "ts-input", args...); err != nil {
-		return fmt.Errorf("adding %v in v4/filter/ts-input: %w", args, err)
+	if err := i.ipt4.Append("filter", "ts-tune-input", args...); err != nil {
+		return fmt.Errorf("adding %v in v4/filter/ts-tune-input: %w", args, err)
 	}
 
 	// Forward all traffic from the Tailscale interface, and drop
@@ -348,20 +348,20 @@ func (i *iptablesRunner) addBase4(tunname string) error {
 	// filter/FORWARD, and set a packet mark that nat/POSTROUTING can
 	// use to effectively run that same test again.
 	args = []string{"-i", tunname, "-j", "MARK", "--set-mark", TailscaleSubnetRouteMark + "/" + TailscaleFwmarkMask}
-	if err := i.ipt4.Append("filter", "ts-forward", args...); err != nil {
-		return fmt.Errorf("adding %v in v4/filter/ts-forward: %w", args, err)
+	if err := i.ipt4.Append("filter", "ts-tune-forward", args...); err != nil {
+		return fmt.Errorf("adding %v in v4/filter/ts-tune-forward: %w", args, err)
 	}
 	args = []string{"-m", "mark", "--mark", TailscaleSubnetRouteMark + "/" + TailscaleFwmarkMask, "-j", "ACCEPT"}
-	if err := i.ipt4.Append("filter", "ts-forward", args...); err != nil {
-		return fmt.Errorf("adding %v in v4/filter/ts-forward: %w", args, err)
+	if err := i.ipt4.Append("filter", "ts-tune-forward", args...); err != nil {
+		return fmt.Errorf("adding %v in v4/filter/ts-tune-forward: %w", args, err)
 	}
 	args = []string{"-o", tunname, "-s", tsaddr.CGNATRange().String(), "-j", "DROP"}
-	if err := i.ipt4.Append("filter", "ts-forward", args...); err != nil {
-		return fmt.Errorf("adding %v in v4/filter/ts-forward: %w", args, err)
+	if err := i.ipt4.Append("filter", "ts-tune-forward", args...); err != nil {
+		return fmt.Errorf("adding %v in v4/filter/ts-tune-forward: %w", args, err)
 	}
 	args = []string{"-o", tunname, "-j", "ACCEPT"}
-	if err := i.ipt4.Append("filter", "ts-forward", args...); err != nil {
-		return fmt.Errorf("adding %v in v4/filter/ts-forward: %w", args, err)
+	if err := i.ipt4.Append("filter", "ts-tune-forward", args...); err != nil {
+		return fmt.Errorf("adding %v in v4/filter/ts-tune-forward: %w", args, err)
 	}
 
 	return nil
@@ -449,23 +449,23 @@ func (i *iptablesRunner) addBase6(tunname string) error {
 
 	// Explicitly allow all other inbound traffic to the tun interface
 	args := []string{"-i", tunname, "-j", "ACCEPT"}
-	if err := i.ipt6.Append("filter", "ts-input", args...); err != nil {
-		return fmt.Errorf("adding %v in v6/filter/ts-input: %w", args, err)
+	if err := i.ipt6.Append("filter", "ts-tune-input", args...); err != nil {
+		return fmt.Errorf("adding %v in v6/filter/ts-tune-input: %w", args, err)
 	}
 
 	args = []string{"-i", tunname, "-j", "MARK", "--set-mark", TailscaleSubnetRouteMark + "/" + TailscaleFwmarkMask}
-	if err := i.ipt6.Append("filter", "ts-forward", args...); err != nil {
-		return fmt.Errorf("adding %v in v6/filter/ts-forward: %w", args, err)
+	if err := i.ipt6.Append("filter", "ts-tune-forward", args...); err != nil {
+		return fmt.Errorf("adding %v in v6/filter/ts-tune-forward: %w", args, err)
 	}
 	args = []string{"-m", "mark", "--mark", TailscaleSubnetRouteMark + "/" + TailscaleFwmarkMask, "-j", "ACCEPT"}
-	if err := i.ipt6.Append("filter", "ts-forward", args...); err != nil {
-		return fmt.Errorf("adding %v in v6/filter/ts-forward: %w", args, err)
+	if err := i.ipt6.Append("filter", "ts-tune-forward", args...); err != nil {
+		return fmt.Errorf("adding %v in v6/filter/ts-tune-forward: %w", args, err)
 	}
 	// TODO: drop forwarded traffic to tailscale0 from tailscale's ULA
 	// (see corresponding IPv4 CGNAT rule).
 	args = []string{"-o", tunname, "-j", "ACCEPT"}
-	if err := i.ipt6.Append("filter", "ts-forward", args...); err != nil {
-		return fmt.Errorf("adding %v in v6/filter/ts-forward: %w", args, err)
+	if err := i.ipt6.Append("filter", "ts-tune-forward", args...); err != nil {
+		return fmt.Errorf("adding %v in v6/filter/ts-tune-forward: %w", args, err)
 	}
 
 	return nil
@@ -474,16 +474,16 @@ func (i *iptablesRunner) addBase6(tunname string) error {
 // DelChains removes the custom Tailscale chains from netfilter via iptables.
 func (i *iptablesRunner) DelChains() error {
 	for _, ipt := range i.getTables() {
-		if err := delChain(ipt, "filter", "ts-input"); err != nil {
+		if err := delChain(ipt, "filter", "ts-tune-input"); err != nil {
 			return err
 		}
-		if err := delChain(ipt, "filter", "ts-forward"); err != nil {
+		if err := delChain(ipt, "filter", "ts-tune-forward"); err != nil {
 			return err
 		}
 	}
 
 	for _, ipt := range i.getNATTables() {
-		if err := delChain(ipt, "nat", "ts-postrouting"); err != nil {
+		if err := delChain(ipt, "nat", "ts-tune-postrouting"); err != nil {
 			return err
 		}
 	}
@@ -507,15 +507,15 @@ func (i *iptablesRunner) DelBase() error {
 	}
 
 	for _, ipt := range i.getTables() {
-		if err := del(ipt, "filter", "ts-input"); err != nil {
+		if err := del(ipt, "filter", "ts-tune-input"); err != nil {
 			return err
 		}
-		if err := del(ipt, "filter", "ts-forward"); err != nil {
+		if err := del(ipt, "filter", "ts-tune-forward"); err != nil {
 			return err
 		}
 	}
 	for _, ipt := range i.getNATTables() {
-		if err := del(ipt, "nat", "ts-postrouting"); err != nil {
+		if err := del(ipt, "nat", "ts-tune-postrouting"); err != nil {
 			return err
 		}
 	}
@@ -548,8 +548,8 @@ func (i *iptablesRunner) DelHooks(logf logger.Logf) error {
 func (i *iptablesRunner) AddSNATRule() error {
 	args := []string{"-m", "mark", "--mark", TailscaleSubnetRouteMark + "/" + TailscaleFwmarkMask, "-j", "MASQUERADE"}
 	for _, ipt := range i.getNATTables() {
-		if err := ipt.Append("nat", "ts-postrouting", args...); err != nil {
-			return fmt.Errorf("adding %v in nat/ts-postrouting: %w", args, err)
+		if err := ipt.Append("nat", "ts-tune-postrouting", args...); err != nil {
+			return fmt.Errorf("adding %v in nat/ts-tune-postrouting: %w", args, err)
 		}
 	}
 	return nil
@@ -560,8 +560,8 @@ func (i *iptablesRunner) AddSNATRule() error {
 func (i *iptablesRunner) DelSNATRule() error {
 	args := []string{"-m", "mark", "--mark", TailscaleSubnetRouteMark + "/" + TailscaleFwmarkMask, "-j", "MASQUERADE"}
 	for _, ipt := range i.getNATTables() {
-		if err := ipt.Delete("nat", "ts-postrouting", args...); err != nil {
-			return fmt.Errorf("deleting %v in nat/ts-postrouting: %w", args, err)
+		if err := ipt.Delete("nat", "ts-tune-postrouting", args...); err != nil {
+			return fmt.Errorf("deleting %v in nat/ts-tune-postrouting: %w", args, err)
 		}
 	}
 	return nil
@@ -598,19 +598,19 @@ func (i *iptablesRunner) AddStatefulRule(tunname string) error {
 	args := statefulRuleArgs(tunname)
 	for _, ipt := range i.getTables() {
 		// First, find the final "accept" rule.
-		rules, err := ipt.List("filter", "ts-forward")
+		rules, err := ipt.List("filter", "ts-tune-forward")
 		if err != nil {
-			return fmt.Errorf("listing rules in filter/ts-forward: %w", err)
+			return fmt.Errorf("listing rules in filter/ts-tune-forward: %w", err)
 		}
-		want := fmt.Sprintf("-A %s -o %s -j ACCEPT", "ts-forward", tunname)
+		want := fmt.Sprintf("-A %s -o %s -j ACCEPT", "ts-tune-forward", tunname)
 
 		pos := slices.Index(rules, want)
 		if pos < 0 {
-			return fmt.Errorf("couldn't find final ACCEPT rule in filter/ts-forward")
+			return fmt.Errorf("couldn't find final ACCEPT rule in filter/ts-tune-forward")
 		}
 
-		if err := ipt.Insert("filter", "ts-forward", pos, args...); err != nil {
-			return fmt.Errorf("adding %v in filter/ts-forward: %w", args, err)
+		if err := ipt.Insert("filter", "ts-tune-forward", pos, args...); err != nil {
+			return fmt.Errorf("adding %v in filter/ts-tune-forward: %w", args, err)
 		}
 	}
 	return nil
@@ -621,8 +621,8 @@ func (i *iptablesRunner) AddStatefulRule(tunname string) error {
 func (i *iptablesRunner) DelStatefulRule(tunname string) error {
 	args := statefulRuleArgs(tunname)
 	for _, ipt := range i.getTables() {
-		if err := ipt.Delete("filter", "ts-forward", args...); err != nil {
-			return fmt.Errorf("deleting %v in filter/ts-forward: %w", args, err)
+		if err := ipt.Delete("filter", "ts-tune-forward", args...); err != nil {
+			return fmt.Errorf("deleting %v in filter/ts-tune-forward: %w", args, err)
 		}
 	}
 	return nil
@@ -654,8 +654,8 @@ func (i *iptablesRunner) AddMagicsockPortRule(port uint16, network string) error
 
 	args := buildMagicsockPortRule(port)
 
-	if err := ipt.Append("filter", "ts-input", args...); err != nil {
-		return fmt.Errorf("adding %v in filter/ts-input: %w", args, err)
+	if err := ipt.Append("filter", "ts-tune-input", args...); err != nil {
+		return fmt.Errorf("adding %v in filter/ts-tune-input: %w", args, err)
 	}
 
 	return nil
@@ -678,8 +678,8 @@ func (i *iptablesRunner) DelMagicsockPortRule(port uint16, network string) error
 
 	args := buildMagicsockPortRule(port)
 
-	if err := ipt.Delete("filter", "ts-input", args...); err != nil {
-		return fmt.Errorf("removing %v in filter/ts-input: %w", args, err)
+	if err := ipt.Delete("filter", "ts-tune-input", args...); err != nil {
+		return fmt.Errorf("removing %v in filter/ts-tune-input: %w", args, err)
 	}
 
 	return nil
@@ -753,14 +753,14 @@ func clearRules(proto iptables.Protocol, logf logger.Logf) error {
 		errs = append(errs, err)
 	}
 
-	if err := delChain(ipt, "filter", "ts-input"); err != nil {
+	if err := delChain(ipt, "filter", "ts-tune-input"); err != nil {
 		errs = append(errs, err)
 	}
-	if err := delChain(ipt, "filter", "ts-forward"); err != nil {
+	if err := delChain(ipt, "filter", "ts-tune-forward"); err != nil {
 		errs = append(errs, err)
 	}
 
-	if err := delChain(ipt, "nat", "ts-postrouting"); err != nil {
+	if err := delChain(ipt, "nat", "ts-tune-postrouting"); err != nil {
 		errs = append(errs, err)
 	}
 

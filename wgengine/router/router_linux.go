@@ -113,7 +113,7 @@ func newUserspaceRouterAdvanced(
 		cmd: cmd,
 
 		ipRuleFixLimiter: rate.NewLimiter(rate.Every(5*time.Second), 10),
-		ipPolicyPrefBase: 5200,
+		ipPolicyPrefBase: 3200, // 提升优先级，从5200改为3200，确保Tailscale规则优先级更高
 	}
 	r.ruleDeletedSub = eventbus.Subscribe[netmon.RuleDeleted](r.eventClient)
 	r.rulesAddedPub = eventbus.Publish[AddIPRules](r.eventClient)
@@ -139,7 +139,7 @@ func newUserspaceRouterAdvanced(
 	//  2001: from all fwmark 0x100/0x3f00 lookup 1
 	//
 	// has the effect of gobbling tailscale packets, because tailscale by default installs
-	// its policy routing rules at priority 52xx.
+	// its policy routing rules at priority 32xx.
 	//
 	// As such, if we are running on openWRT, detect a mwan3 config, AND detect a rule
 	// with a preference 2001 (corresponding to the first interface wman3 manages), we
@@ -150,8 +150,8 @@ func newUserspaceRouterAdvanced(
 	if err != nil {
 		r.logf("error checking mwan3 installation: %v", err)
 	} else if isMWAN3 {
-		r.ipPolicyPrefBase = 1300
-		r.logf("mwan3 on openWRT detected, switching policy base priority to 1300")
+		r.ipPolicyPrefBase = 800 // 提升OpenWRT优先级，从1300改为800，确保在mwan3规则之前
+		r.logf("mwan3 on openWRT detected, switching policy base priority to 800")
 	}
 
 	r.v6Available = linuxfw.CheckIPv6(r.logf) == nil
@@ -317,7 +317,7 @@ type AddIPRules struct{}
 // onIPRuleDeleted is the callback from the network monitor for when an IP
 // policy rule is deleted. See Issue 1591.
 //
-// If an ip rule is deleted (with pref number 52xx, as Tailscale sets), then
+// If an ip rule is deleted (with pref number 10xx, as Tailscale sets), then
 // set a timer to restore our rules, in case they were deleted. The timer lets
 // us do one fixup in response to a batch of rule deletes. It also lets us
 // delay arbitrarily to prevent a high-speed fight over the rule between
@@ -1230,7 +1230,7 @@ var (
 // running on a UBNT device.
 //
 // The priority is the value represented here added to r.ipPolicyPrefBase,
-// which is usually 5200.
+// which is usually 3200.
 //
 // NOTE(apenwarr): We leave spaces between each pref number.
 // This is so the sysadmin can override by inserting rules in
@@ -1283,7 +1283,7 @@ var baseIPRules = []netlink.Rule{
 // on a UBNT device.
 //
 // The priority is the value represented here added to
-// r.ipPolicyPrefBase, which is usually 5200.
+// r.ipPolicyPrefBase, which is usually 3200.
 //
 // This represents an experiment that will be used to gather more information.
 // If this goes well, Tailscale may opt to use this for all of Linux.
